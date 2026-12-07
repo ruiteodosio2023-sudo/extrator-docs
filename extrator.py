@@ -43,6 +43,18 @@ def filtrar_palavras(linhas: list[str], palavras_str: str) -> list[str]:
     return [ln for ln in linhas if any(t in ln.lower() for t in termos)]
 
 
+def salvar_csv(caminho_csv: Path, linhas: list[str], campos: dict[str, list[str]]) -> None:
+    with open(caminho_csv, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tipo", "conteudo"])
+        for d in campos.get("datas", []):
+            writer.writerow(["data", d])
+        for v in campos.get("valores", []):
+            writer.writerow(["valor", v])
+        for ln in linhas:
+            writer.writerow(["linha", ln])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Extrator de informacoes de documentos")
     parser.add_argument("--arquivo", required=True, help="Caminho do arquivo (.pdf, .txt, .csv)")
@@ -50,6 +62,7 @@ def main() -> int:
     parser.add_argument("--palavras", default="", help="Palavras-chave separadas por virgula")
     parser.add_argument("--campos", action="store_true", help="Extrai datas e valores encontrados")
     parser.add_argument("--saida", default="", help="Salva o resultado em arquivo JSON")
+    parser.add_argument("--csv", default="", help="Exporta datas, valores e linhas para CSV")
     args = parser.parse_args()
 
     caminho = Path(args.arquivo)
@@ -64,7 +77,7 @@ def main() -> int:
         linhas = [ln for ln in linhas if termo in ln.lower()]
     linhas = filtrar_palavras(linhas, args.palavras)
 
-    campos = extrair_campos("\n".join(linhas)) if args.campos else {}
+    campos = extrair_campos("\n".join(linhas)) if (args.campos or args.csv.strip()) else {"datas": [], "valores": []}
 
     resultado = {
         "arquivo": str(caminho),
@@ -84,6 +97,10 @@ def main() -> int:
     if args.saida.strip():
         Path(args.saida).write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Salvo em: {args.saida}")
+
+    if args.csv.strip():
+        salvar_csv(Path(args.csv), linhas, campos)
+        print(f"CSV salvo em: {args.csv}")
     return 0
 
 
